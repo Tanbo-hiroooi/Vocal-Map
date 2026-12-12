@@ -56,6 +56,14 @@ describe('主要コンポーネント', () => {
     expect(view.getByLabelText('ブレス、文字の間')).toBeTruthy();
     expect(view.queryByTestId('range-marker-lane')).toBeNull();
   });
+  test.each([['君', '↑', 20], ['i', 'Mix', 30]])('文字「%s」と上の記号「%s」は幅の大小によらず同じ中心に揃う', async (text, customText, fontSize) => {
+    const annotated: LyricLine = { ...line, text, annotations: [{ id: 'a', symbolId: '', customText, position: 'above', targetType: 'range', range: { start: 0, end: 1 }, status: 'valid', createdAt: '', updatedAt: '' }] };
+    const view = await render(<VocalLine line={annotated} symbols={[]} editing={false} fontSize={fontSize} onCharacterPress={() => {}} />);
+    const cell = within(view.getByTestId('lyric-segment-0'));
+    expect(cell.getByTestId('range-marker-lane')).toHaveStyle({ justifyContent: 'center' });
+    expect(cell.getByTestId('marked-lyric')).toHaveStyle({ alignSelf: 'center', maxWidth: '100%' });
+    expect(within(cell.getByTestId('marked-lyric')).getByText(text)).toBeTruthy();
+  });
   test('歌詞の枠を表示せず長い行を画面幅内で折り返せる', async () => {
     const longLine: LyricLine = { ...line, text: '空白のない長い日本語歌詞'.repeat(12) };
     const view = await render(<VocalLine line={longLine} symbols={[]} editing={false} />);

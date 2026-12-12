@@ -14,7 +14,7 @@ type LyricInteraction = AnnotationInteraction & { selectedRange?: TextRange; onC
 function Markers({ items, symbols, fontSize, reserveSpace = false, onAnnotationPress }: { items: Annotation[]; symbols: SymbolDefinition[]; fontSize: number; reserveSpace?: boolean } & AnnotationInteraction) {
   if (!items.length && !reserveSpace) return null;
   const markerFontSize = Math.max(12, fontSize * .66);
-  return <View testID={reserveSpace ? 'range-marker-lane' : undefined} style={[styles.markers, reserveSpace && { height: markerFontSize * 1.45 }]}>{items.map((a) => {
+  return <View testID={reserveSpace ? 'range-marker-lane' : undefined} style={[styles.markers, reserveSpace && { height: markerFontSize * 1.45, justifyContent: 'center' }]}>{items.map((a) => {
     const definition = symbols.find((symbol) => symbol.id === a.symbolId);
     return <Text accessibilityRole={onAnnotationPress ? 'button' : undefined} onPress={onAnnotationPress ? (event) => { event?.stopPropagation(); onAnnotationPress(a); } : undefined} accessibilityLabel={`${definition?.name ?? '記号'}${a.status === 'needs-review' ? '、要確認' : ''}${onAnnotationPress ? 'を編集' : ''}`} numberOfLines={1} key={a.id} style={[styles.marker, { color: markerColor(a, symbols), fontSize: markerFontSize, lineHeight: markerFontSize * 1.25 }]}>{marker(a, symbols)}{a.status === 'needs-review' ? ' ⚠' : ''}</Text>;
   })}</View>;
@@ -38,9 +38,12 @@ function BoundaryMarkers({ items, symbols, fontSize, reserveAbove, onAnnotationP
 
 function LyricSegmentView({ segment, index, symbols, fontSize, hasRangeMarkers, selectedRange, onCharacterPress, onAnnotationPress, highlightAnnotation }: { segment: LyricSegment; index: number; symbols: SymbolDefinition[]; fontSize: number; hasRangeMarkers: boolean; highlightAnnotation?: Annotation } & LyricInteraction) {
   const [labelHeight, setLabelHeight] = useState(15);
+  const lyric = <LyricSegmentText text={segment.text} start={segment.start} selectedRange={selectedRange} onCharacterPress={onCharacterPress} style={[styles.lyric, { fontSize, lineHeight: fontSize * 1.45 }, segment.highlight && { backgroundColor: segment.highlight.color }]} />;
   return <View testID={`lyric-segment-${index}`} style={[styles.segment, segment.highlightLabel && { marginBottom: labelHeight }]}>
     {hasRangeMarkers && <Markers items={segment.annotations} symbols={symbols} fontSize={fontSize} reserveSpace onAnnotationPress={onAnnotationPress} />}
-    <LyricSegmentText text={segment.text} start={segment.start} selectedRange={selectedRange} onCharacterPress={onCharacterPress} style={[styles.lyric, { fontSize, lineHeight: fontSize * 1.45 }, segment.highlight && { backgroundColor: segment.highlight.color }]} />
+    {segment.annotations.length > 0
+      ? <View testID="marked-lyric" style={{ alignSelf: 'center', maxWidth: '100%' }}>{lyric}</View>
+      : lyric}
     {/* 説明は歌詞の幅に収め、短いセグメントの字間を押し広げない。 */}
     {segment.highlightLabel && <Text testID="highlight-label" accessibilityRole={onAnnotationPress ? 'button' : undefined} onPress={onAnnotationPress && highlightAnnotation ? (event) => { event?.stopPropagation(); onAnnotationPress(highlightAnnotation); } : undefined} accessibilityLabel={`${segment.highlightLabel.label}${onAnnotationPress ? 'の色分けを編集' : ''}`} numberOfLines={2} onLayout={(event) => setLabelHeight(event.nativeEvent.layout.height)} style={highlightLabelStyle}>{segment.highlightLabel.label}</Text>}
   </View>;
