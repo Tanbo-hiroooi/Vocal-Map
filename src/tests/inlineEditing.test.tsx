@@ -6,13 +6,14 @@ import { defaultSettings } from '@/storage/migrations';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import React, { useState } from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
+import { confirmAction } from '@/components/common/confirmationDialog';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() };
 const mockSave = jest.fn();
 const mockUseAppData = jest.fn();
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ id: 'song' }), useRouter: () => mockRouter, useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]), Stack: { Screen: ({ options }: { options: { headerRight?(): React.ReactNode } }) => options.headerRight?.() ?? null } }));
 jest.mock('@/features/app/AppProvider', () => ({ useAppData: () => mockUseAppData() }));
-jest.mock('@/components/common/confirmationDialog', () => ({ confirmAction: async () => true }));
+jest.mock('@/components/common/confirmationDialog', () => ({ confirmAction: jest.fn(async () => true) }));
 const song: Song = { id: 'song', title: '同じ画面で練習', createdAt: '', updatedAt: '', lyrics: [
   { id: 'one', text: '君に伝えたい', order: 0, annotations: [] },
   { id: 'two', text: '明日も歌おう', order: 1, annotations: [] },
@@ -54,7 +55,7 @@ describe('歌詞上での直接編集', () => {
     await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(2));
     expect(mockSave.mock.calls[1][0].lyrics[0].annotations).toHaveLength(1);
     expect(mockSave.mock.calls[1][0].lyrics[0].annotations[0].highlight.label).toBe('裏声');
-    await fireEvent.press(view.getByLabelText('選択した記号・色分けを削除'));
+    await fireEvent.press(view.getByRole('button', { name: '裏声（色分け）を削除' }));
     await waitFor(() => expect(mockSave.mock.calls[2][0].lyrics[0].annotations).toHaveLength(0));
     expect(view.queryByTestId('quick-annotation-toolbar')).toBeNull();
     expect(mockRouter.push).not.toHaveBeenCalled();
@@ -79,6 +80,32 @@ describe('歌詞上での直接編集', () => {
     await fireEvent.press(first.getByLabelText('ブレス、文字の間を編集'));
     await fireEvent.press(view.getByLabelText('短いブレスを付ける'));
     expect(mockSave.mock.calls[3][0].lyrics[0].annotations).toHaveLength(3);
+  });
+
+  test('追加直後も文字を選び直した後も削除でき、隣の記号や歌詞は残る', async () => {
+    const view = await render(<MapScreen />);
+    const first = within(view.getByTestId('lyric-line-one'));
+    const tap = (label: string) => fireEvent.press(first.getByLabelText(label));
+    await tap('1文字目「君」');
+    await tap('上に抜くを付ける');
+    const above = '↑ 上に抜く（文字の上）を削除';
+    expect(first.getByRole('button', { name: above })).toBeEnabled();
+    await tap('閉じる');
+    await tap('1文字目「君」');
+    await fireEvent.press(first.getByRole('radio', { name: '文字の間' }));
+    await tap('前に飛ばすを付ける');
+    await tap('閉じる');
+    await tap('2文字目「に」');
+    const between = '→ 前に飛ばす（君｜に伝）を削除';
+    expect(first.queryByLabelText(above)).toBeNull();
+    jest.mocked(confirmAction).mockResolvedValueOnce(false);
+    await tap(between);
+    expect(mockSave).toHaveBeenCalledTimes(2);
+    await tap(between);
+    expect(mockSave.mock.lastCall[0].lyrics[0]).toMatchObject({ text: song.lyrics[0].text, annotations: [{ targetType: 'range', symbolId: 'preset-arrow-0' }] });
+    await tap('1文字目「君」');
+    await tap(above);
+    expect(mockSave.mock.lastCall[0].lyrics[0].annotations).toEqual([]);
   });
 
   test('色分けの範囲を歌詞上で選び直して更新できる', async () => {

@@ -7,6 +7,7 @@ import { AutoScrollControls } from '@/components/songs/AutoScrollControls';
 import { AutoScrollHeaderButton } from '@/components/songs/AutoScrollHeaderButton';
 import { PracticeScrollArea } from '@/components/songs/PracticeScrollArea';
 import { colors } from '@/constants/theme';
+import { deletionLabel } from '@/features/annotations/deletionTargets';
 import { Annotation, LyricLine } from '@/domain/models';
 import { changeEditorMode, editExistingAnnotation, EditorSelection, reselectHighlight, selectEditorCharacter, selectEditorRange } from '@/features/annotations/editorSelection';
 import { useAppData } from '@/features/app/AppProvider';
@@ -63,8 +64,9 @@ export default function MapScreen() {
     setSelection((current) => current?.lineId === line.id && current.revision === revision ? { ...current, annotationId: annotation.id, anchor: undefined, pickingStart: false } : current);
   };
   const remove = async (line: LyricLine, annotationId: string) => {
-    const label = line.annotations.find((a) => a.id === annotationId)?.highlight ? '色分け' : '記号';
-    if (!await confirmAction(`${label}を削除しますか？`, `この歌詞行から${label}を外します。`, '削除', true)) return;
+    const item = line.annotations.find((a) => a.id === annotationId);
+    if (!item) return;
+    if (!await confirmAction(`${item.highlight ? '色分け' : '記号'}を削除しますか？`, `この歌詞行から「${deletionLabel(item, line.text, symbols)}」を外します。`, '削除', true)) return;
     await updateLine(line.id, line.annotations.filter((annotation) => annotation.id !== annotationId));
     setSelection((current) => current?.annotationId === annotationId ? undefined : current);
   };

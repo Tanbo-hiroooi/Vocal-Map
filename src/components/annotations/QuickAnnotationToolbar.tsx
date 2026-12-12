@@ -5,6 +5,7 @@ import { colors } from '@/constants/theme';
 import { Annotation, LyricLine, SymbolDefinition, TextRange } from '@/domain/models';
 import { AnnotationContent, AnnotationTarget, makeQuickAnnotation } from '@/domain/services/quickAnnotation';
 import { AnnotationEditMode } from '@/features/annotations/editorSelection';
+import { deletionLabel, deletionTargets } from '@/features/annotations/deletionTargets';
 import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { HighlightPicker } from './HighlightPicker';
@@ -53,9 +54,14 @@ export function QuickAnnotationToolbar({ line, range, awaitingEnd, awaitingRange
   });
   const ordered = [...symbols].filter((s) => mode !== 'breath' || s.category === 'breath').sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || a.order - b.order);
   const visibleSymbols = more ? ordered : ordered.slice(0, 6);
+  const removable = deletionTargets(line, range, annotation?.id);
   const description = atLineStart ? '行頭' : awaitingRange ? '歌詞上で文字を選択' : range ? `「${line.text.slice(range.start, range.end)}」` : annotation?.targetType === 'boundary' ? '文字の間' : '行全体';
   return <View testID="quick-annotation-toolbar" style={styles.toolbar}>
     <View style={styles.header}><Text testID="selection-summary" accessibilityLiveRegion="polite" style={styles.target}>選択中：{description}{annotation ? 'を変更' : ''}</Text><Button label="閉じる" variant="ghost" onPress={onClose} /></View>
+    {removable.length > 0 && <View style={styles.details}>
+      <Text style={styles.hint}>登録済みの記号・色分け</Text>
+      <View style={styles.actions}>{removable.map((item) => <Button key={item.id} label={`${deletionLabel(item, line.text, symbols)}を削除`} style={styles.deleteButton} variant="danger" disabled={busy} onPress={() => void run(() => onDelete(item.id))} />)}</View>
+    </View>}
     <ChoiceChips value={mode === 'between' ? 'symbol' : mode} onChange={(value) => { onModeChange(value); setLineStartKey(undefined); setMore(false); setError(''); }} options={[{ value: 'symbol', label: '記号' }, { value: 'highlight', label: '色分け' }, { value: 'breath', label: 'ブレス' }]} />
     {(mode === 'symbol' || mode === 'between') && line.text.length > 0 && <ChoiceChips value={mode} options={[{ value: 'symbol', label: '文字の上' }, { value: 'between', label: '文字の間' }]} onChange={(value) => { onModeChange(value); setLineStartKey(undefined); setError(''); }} />}
     {mode === 'highlight' && <View testID="highlight-range-guide" style={styles.rangeGuide}>
@@ -74,7 +80,6 @@ export function QuickAnnotationToolbar({ line, range, awaitingEnd, awaitingRange
     <View style={styles.actions}>
       <Button label={more ? '少なく表示' : 'もっと見る'} style={styles.compactButton} variant="ghost" onPress={() => setMore(!more)} />
       {mode === 'highlight' && <Button label="範囲を選び直す" accessibilityLabel="範囲を選び直す" style={styles.compactButton} variant="ghost" onPress={onReselect} />}
-      {annotation && <Button label="削除" style={styles.compactButton} accessibilityLabel="選択した記号・色分けを削除" variant="danger" disabled={busy} onPress={() => void run(() => onDelete(annotation.id))} />}
     </View>
     {more && <View style={styles.details}>
       {mode === 'highlight' ? <HighlightPicker value={highlight} onChange={setHighlight} /> : <FormField label="自由記述" value={customText} onChangeText={setCustomText} placeholder="例：語尾を軽く" />}
@@ -91,6 +96,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 4 }, target: { flex: 1, color: colors.text, fontWeight: '800', fontSize: 14 },
   breathTarget: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   rangeGuide: { gap: 4, alignItems: 'flex-start' }, pendingChoice: { opacity: .45 },
+  deleteButton: { maxWidth: '100%', paddingHorizontal: 8, margin: 2 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, choice: { minHeight: 44, flexGrow: 1, flexBasis: 76, maxWidth: 156, padding: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.primarySoft },
   symbol: { fontSize: 22, fontWeight: '800' }, name: { fontSize: 12, color: colors.text, textAlign: 'center' },
   actions: { flexDirection: 'row', flexWrap: 'wrap' }, compactButton: { paddingHorizontal: 8, paddingVertical: 6 }, details: { gap: 10 }, hint: { color: colors.muted, fontSize: 12, lineHeight: 17 }, error: { color: colors.danger, fontSize: 13 },
