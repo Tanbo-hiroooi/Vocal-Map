@@ -2,6 +2,7 @@ import { Button } from '@/components/common/Button';
 import { colors } from '@/constants/theme';
 import { Annotation, LyricLine, SymbolDefinition, TextRange } from '@/domain/models';
 import { createLyricSegments, LyricSegment } from '@/domain/services/lyrics';
+import { selectionCharacters } from '@/domain/services/textSelection';
 import { LyricSegmentText, LyricSelectionSurface } from './LyricSelectionSurface';
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -22,14 +23,17 @@ function Markers({ items, symbols, fontSize, reserveSpace = false, onAnnotationP
 function BoundaryMarkers({ items, symbols, fontSize, reserveAbove, onAnnotationPress }: { items: Annotation[]; symbols: SymbolDefinition[]; fontSize: number; reserveAbove: boolean } & AnnotationInteraction) {
   if (!items.length) return null;
   const aboveLaneHeight = Math.max(12, fontSize * .66) * 1.45;
-  const boundaryFontSize = Math.max(15, fontSize * .76);
-  return <View testID="boundary-marker" style={styles.boundarySegment}>
-    {reserveAbove && <View style={{ height: aboveLaneHeight }} />}
-    <View style={[styles.boundaryMarkers, { minHeight: fontSize * 1.45 }]}>{items.map((annotation) => {
+  return <>{items.map((annotation) => {
       const definition = symbols.find((symbol) => symbol.id === annotation.symbolId);
-      return <Text accessibilityRole={onAnnotationPress ? 'button' : undefined} onPress={onAnnotationPress ? (event) => { event?.stopPropagation(); onAnnotationPress(annotation); } : undefined} accessibilityLabel={`${definition?.name ?? '記号'}、文字の間${annotation.status === 'needs-review' ? '、要確認' : ''}${onAnnotationPress ? 'を編集' : ''}`} numberOfLines={1} key={annotation.id} style={[styles.boundaryMarker, { color: markerColor(annotation, symbols), fontSize: boundaryFontSize, lineHeight: fontSize * 1.45 }]}>{marker(annotation, symbols)}{annotation.status === 'needs-review' ? ' ⚠' : ''}</Text>;
-    })}</View>
-  </View>;
+      const glyphs = selectionCharacters(marker(annotation, symbols));
+      const text = glyphs.length > 3 ? glyphs[0].text : glyphs.map((g) => g.text).join('');
+      const em = Array.from(text).every((ch) => /^[ -~]$/.test(ch)) ? .7 : 1;
+      const size = fontSize / Math.max(1, (glyphs.length > 3 ? 1 : glyphs.length) * em);
+      return <View key={annotation.id} testID="boundary-marker" style={styles.boundarySegment}>
+        {reserveAbove && <View style={{ height: aboveLaneHeight }} />}
+        <Text accessibilityRole={onAnnotationPress ? 'button' : undefined} onPress={onAnnotationPress ? (event) => { event?.stopPropagation(); onAnnotationPress(annotation); } : undefined} accessibilityLabel={`${annotation.customText || definition?.name || '記号'}、文字の間${annotation.status === 'needs-review' ? '、要確認' : ''}${onAnnotationPress ? 'を編集' : ''}`} numberOfLines={1} style={[styles.boundaryMarker, { width: fontSize, userSelect: 'none', color: markerColor(annotation, symbols), fontSize: size, lineHeight: fontSize * 1.45 }]}>{annotation.status === 'needs-review' ? '⚠' : text}</Text>
+      </View>;
+    })}</>;
 }
 
 function LyricSegmentView({ segment, index, symbols, fontSize, hasRangeMarkers, selectedRange, onCharacterPress, onAnnotationPress, highlightAnnotation }: { segment: LyricSegment; index: number; symbols: SymbolDefinition[]; fontSize: number; hasRangeMarkers: boolean; highlightAnnotation?: Annotation } & LyricInteraction) {

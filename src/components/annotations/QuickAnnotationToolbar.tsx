@@ -19,7 +19,8 @@ export function QuickAnnotationToolbar({ line, range, awaitingEnd, awaitingRange
   const [more, setMore] = useState(false);
   const selectionKey = `${line.id}:${range?.start}:${range?.end}:${annotation?.id}`;
   const [lineStartKey, setLineStartKey] = useState<string>();
-  const atLineStart = mode === 'breath' && (lineStartKey === selectionKey || (annotation?.targetType === 'boundary' && annotation.status === 'valid' && annotation.boundary?.index === 0));
+  const between = mode === 'between' || mode === 'breath';
+  const atLineStart = between && (lineStartKey === selectionKey || (annotation?.targetType === 'boundary' && annotation.status === 'valid' && annotation.boundary?.index === 0));
   const [highlight, setHighlight] = useState(annotation?.highlight ?? colorPresets[0]);
   const [customText, setCustomText] = useState(annotation?.customText ?? '');
   const [memo, setMemo] = useState(annotation?.memo ?? '');
@@ -35,10 +36,10 @@ export function QuickAnnotationToolbar({ line, range, awaitingEnd, awaitingRange
   };
   const target = (): AnnotationTarget => {
     if (rangePending) throw new Error(mode === 'highlight' ? '歌詞上で色分けする範囲を決めてください。' : '歌詞上で対象の文字をタップしてください。');
-    if (mode === 'breath') {
+    if (between) {
       if (atLineStart) return { type: 'boundary', index: 0 };
       if (!range && annotation?.targetType === 'boundary' && annotation.boundary && annotation.status === 'valid') return { type: 'boundary', index: annotation.boundary.index };
-      if (!range) throw new Error('ブレスの直前の文字をタップするか、「行頭にブレス」を選んでください。');
+      if (!range) throw new Error('置きたい場所の直前の文字をタップしてください。');
       return { type: 'boundary', index: range.end };
     }
     if (mode === 'highlight' && !range) throw new Error('色分けする語句を歌詞上で選んでください。');
@@ -46,7 +47,8 @@ export function QuickAnnotationToolbar({ line, range, awaitingEnd, awaitingRange
   };
   const apply = (content: AnnotationContent) => void run(() => {
     const destination = target();
-    const sameKind = annotation && !!annotation.highlight === !!content.highlight && (annotation.targetType === 'boundary') === (destination.type === 'boundary');
+    const wasBreath = annotation?.targetType === 'boundary' && symbols.some((s) => s.id === annotation.symbolId && s.category === 'breath');
+    const sameKind = annotation && !!annotation.highlight === !!content.highlight && (mode === 'breath' ? wasBreath : !wasBreath);
     return onSave(makeQuickAnnotation(line, destination, content, sameKind ? annotation.id : undefined));
   });
   const ordered = [...symbols].filter((s) => mode !== 'breath' || s.category === 'breath').sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || a.order - b.order);
@@ -54,15 +56,16 @@ export function QuickAnnotationToolbar({ line, range, awaitingEnd, awaitingRange
   const description = atLineStart ? '行頭' : awaitingRange ? '歌詞上で文字を選択' : range ? `「${line.text.slice(range.start, range.end)}」` : annotation?.targetType === 'boundary' ? '文字の間' : '行全体';
   return <View testID="quick-annotation-toolbar" style={styles.toolbar}>
     <View style={styles.header}><Text testID="selection-summary" accessibilityLiveRegion="polite" style={styles.target}>選択中：{description}{annotation ? 'を変更' : ''}</Text><Button label="閉じる" variant="ghost" onPress={onClose} /></View>
-    <ChoiceChips value={mode} onChange={(value) => { onModeChange(value); setLineStartKey(undefined); setMore(false); setError(''); }} options={[{ value: 'symbol', label: '記号' }, { value: 'highlight', label: '色分け' }, { value: 'breath', label: 'ブレス' }]} />
+    <ChoiceChips value={mode === 'between' ? 'symbol' : mode} onChange={(value) => { onModeChange(value); setLineStartKey(undefined); setMore(false); setError(''); }} options={[{ value: 'symbol', label: '記号' }, { value: 'highlight', label: '色分け' }, { value: 'breath', label: 'ブレス' }]} />
+    {(mode === 'symbol' || mode === 'between') && line.text.length > 0 && <ChoiceChips value={mode} options={[{ value: 'symbol', label: '文字の上' }, { value: 'between', label: '文字の間' }]} onChange={(value) => { onModeChange(value); setLineStartKey(undefined); setError(''); }} />}
     {mode === 'highlight' && <View testID="highlight-range-guide" style={styles.rangeGuide}>
       <Text accessibilityLiveRegion="polite" style={styles.hint}>{awaitingRange ? '歌詞上で色分けの先頭、末尾の順にタップしてください。' : awaitingEnd ? '先頭は選択済みです。歌詞上で色分けの末尾をタップしてください。' : '範囲が決まりました。歌い方の色を選んでください。'}</Text>
       {awaitingEnd && range && onConfirmRange && <Button label="この1文字にする" accessibilityLabel="選択中の1文字で色分け範囲を確定" variant="ghost" onPress={onConfirmRange} />}
     </View>}
     {mode !== 'highlight' && awaitingRange && <Text accessibilityLiveRegion="polite" style={styles.hint}>歌詞上で対象の文字をタップしてください。</Text>}
-    {mode === 'breath' && <View style={styles.breathTarget}>
+    {between && <View style={styles.breathTarget}>
       <Text accessibilityLiveRegion="polite" style={styles.hint}>{atLineStart ? 'この行の歌い出しの前に置きます。' : '選んだ文字の直後に置きます。'}</Text>
-      <Button label={atLineStart ? '行頭を選択中' : '行頭にブレス'} accessibilityLabel="行頭にブレスを置く" variant="ghost" disabled={busy || atLineStart} onPress={() => { setLineStartKey(selectionKey); setError(''); }} />
+      {!!line.text && <Button label={atLineStart ? '行頭を選択中' : mode === 'breath' ? '行頭にブレス' : '行頭に置く'} accessibilityLabel={mode === 'breath' ? '行頭にブレスを置く' : '行頭に記号を置く'} variant="ghost" disabled={busy || atLineStart} onPress={() => { setLineStartKey(selectionKey); setError(''); }} />}
     </View>}
     <View style={styles.choices}>
       {mode === 'highlight' ? colorPresets.map((preset) => <Pressable key={preset.label} accessibilityRole="button" accessibilityLabel={`${preset.label}で色分け`} disabled={busy || rangePending} onPress={() => { setHighlight(preset); apply({ symbolId: '', highlight: preset, memo }); }} style={[styles.choice, { backgroundColor: preset.color }, rangePending && styles.pendingChoice]}><Text style={styles.name}>{preset.label}</Text></Pressable>) : visibleSymbols.map((symbol) => <Pressable key={symbol.id} accessibilityRole="button" accessibilityLabel={`${symbol.name}を付ける`} disabled={busy || rangePending} onPress={() => { setCustomText(''); apply({ symbolId: symbol.id, memo }); }} style={[styles.choice, rangePending && styles.pendingChoice]}><Text style={[styles.symbol, { color: symbol.color ?? colors.text }]}>{symbol.symbol}</Text><Text numberOfLines={2} style={styles.name}>{symbol.name}</Text></Pressable>)}

@@ -1,7 +1,7 @@
 import { Annotation, LyricLine, TextRange } from '@/domain/models';
 import { selectionCharacters } from '@/domain/services/textSelection';
 
-export type AnnotationEditMode = 'symbol' | 'highlight' | 'breath';
+export type AnnotationEditMode = 'symbol' | 'between' | 'highlight' | 'breath';
 export type EditorSelection = {
   lineId: string;
   mode: AnnotationEditMode;
@@ -48,11 +48,12 @@ export function selectEditorRange(current: EditorSelection, line: LyricLine, ran
   return { ...current, range, character: firstCharacter(line.text, range), anchor: undefined, pickingStart: false, revision: current.revision + 1 };
 }
 
-export function editExistingAnnotation(previous: EditorSelection | undefined, line: LyricLine, annotation: Annotation): EditorSelection {
+export function editExistingAnnotation(previous: EditorSelection | undefined, line: LyricLine, annotation: Annotation, isBreathSymbol = false): EditorSelection {
   const range = annotation.status === 'valid' ? annotation.range : undefined;
   const beforeBoundary = annotation.status === 'valid' && annotation.boundary
     ? selectionCharacters(line.text).find((item) => item.end === annotation.boundary!.index) : undefined;
-  return { lineId: line.id, mode: annotation.highlight ? 'highlight' : annotation.targetType === 'boundary' ? 'breath' : 'symbol',
-    range, character: firstCharacter(line.text, range) ?? (beforeBoundary ? { start: beforeBoundary.start, end: beforeBoundary.end } : undefined),
+  const precedingRange = beforeBoundary ? { start: beforeBoundary.start, end: beforeBoundary.end } : undefined;
+  return { lineId: line.id, mode: annotation.highlight ? 'highlight' : annotation.targetType === 'boundary' ? (isBreathSymbol ? 'breath' : 'between') : 'symbol',
+    range: range ?? precedingRange, character: firstCharacter(line.text, range) ?? precedingRange,
     annotationId: annotation.id, pickingStart: annotation.status === 'needs-review', revision: (previous?.revision ?? 0) + 1 };
 }

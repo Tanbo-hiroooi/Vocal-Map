@@ -141,6 +141,25 @@ describe('歌詞上での直接編集', () => {
     expect(mockSave.mock.calls[0][0].lyrics[0].annotations[0]).toMatchObject({ targetType: 'boundary', boundary: { index: 1 } });
   });
 
+  test('矢印を文字間に1文字幅で表示し、同じ記号を編集して文字の上に戻せる', async () => {
+    const view = await render(<MapScreen />);
+    const first = within(view.getByTestId('lyric-line-one'));
+    await fireEvent.press(first.getByLabelText('2文字目「に」'));
+    await fireEvent.press(first.getByRole('radio', { name: '文字の間' }));
+    await fireEvent.press(first.getByLabelText('上に抜くを付ける'));
+    const original = mockSave.mock.calls[0][0].lyrics[0].annotations[0];
+    expect(original).toMatchObject({ targetType: 'boundary', position: 'inline', boundary: { index: 2 } });
+    const arrow = first.getByLabelText('上に抜く、文字の間を編集');
+    expect(StyleSheet.flatten(arrow.props.style).width).toBe(Number(view.getByTestId('lyric-font-size').props.children));
+    await fireEvent.press(first.getByRole('button', { name: '閉じる' }));
+    await fireEvent.press(arrow);
+    expect(first.getByRole('radio', { name: '文字の間' })).toBeChecked();
+    await fireEvent.press(first.getByRole('radio', { name: '文字の上' }));
+    await fireEvent.press(first.getByLabelText('前に飛ばすを付ける'));
+    expect(mockSave.mock.calls[1][0].lyrics[0]).toMatchObject({ text: song.lyrics[0].text, annotations: [{ id: original.id, position: 'above', range: { start: 1, end: 2 } }] });
+    expect(first.queryByTestId('boundary-marker')).toBeNull();
+  });
+
   test('行頭ブレスは専用ボタンで位置を指定し、変更しても行頭のまま保存する', async () => {
     const view = await render(<MapScreen />);
     const first = within(view.getByTestId('lyric-line-one'));

@@ -14,12 +14,12 @@ export function makeQuickAnnotation(line: LyricLine, target: AnnotationTarget, c
   if (!content.highlight && !content.symbolId && !content.customText?.trim()) throw new Error('記号を選んでください。');
   const sameTarget = (a: Annotation) => a.status === 'valid' && !!a.highlight === !!content.highlight && (
     target.type === 'range' ? a.targetType === 'range' && a.range?.start === target.range.start && a.range?.end === target.range.end :
-    target.type === 'boundary' ? a.targetType === 'boundary' && a.boundary?.index === target.index : a.targetType === 'line');
+    target.type === 'boundary' ? a.targetType === 'boundary' && a.boundary?.index === target.index && a.symbolId === content.symbolId && a.customText === content.customText : a.targetType === 'line');
   const existing = editingId ? line.annotations.find((a) => a.id === editingId) : line.annotations.find(sameTarget);
   if (editingId && !existing) throw new Error('この記号は削除されています。歌詞を選び直してください。');
   if (target.type === 'range' && hasOverlappingRange(line.annotations, target.range, existing?.id, content.highlight ? 'highlight' : 'symbol')) throw new Error('別の記号・色分けと範囲が重なっています。付いているものをタップして変更するか、範囲を選び直してください。');
   const boundary = target.type === 'boundary' ? createTextBoundary(line.text, target.index) : undefined;
-  if (target.type === 'boundary' && !boundary) throw new Error('ブレスを置く文字の前後を選んでください。');
+  if (target.type === 'boundary' && !boundary) throw new Error('記号を置きたい場所の直前の文字を選んでください。');
   const date = nowIso();
   return { id: existing?.id ?? createId(), ...content, memo: content.memo ?? existing?.memo,
     targetType: target.type, position: target.type === 'boundary' ? 'inline' : 'above',

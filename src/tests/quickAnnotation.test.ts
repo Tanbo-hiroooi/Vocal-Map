@@ -27,4 +27,11 @@ describe('直接編集の保存', () => {
     expect(() => makeQuickAnnotation(line, { type: 'boundary', index: 4 }, { symbolId: 'breath' })).toThrow();
     expect(makeQuickAnnotation(line, { type: 'boundary', index: 5 }, { symbolId: 'breath' }).boundary?.index).toBe(5);
   });
+  test('同じ境界のブレスと矢印は共存し、同じ矢印を再選択しても増えない', () => {
+    const target = { type: 'boundary' as const, index: line.text.length };
+    const breath = makeQuickAnnotation(line, target, { symbolId: 'breath' });
+    const arrow = makeQuickAnnotation({ ...line, annotations: [breath] }, target, { symbolId: 'arrow' });
+    expect(arrow.id).not.toBe(breath.id);
+    expect(makeQuickAnnotation({ ...line, annotations: [breath, arrow] }, target, { symbolId: 'arrow' }).id).toBe(arrow.id);
+  });
 });

@@ -47,7 +47,8 @@ export default function MapScreen() {
   const editAnnotation = (line: LyricLine, annotation: Annotation) => {
     autoScroll.pause();
     Keyboard.dismiss();
-    setSelection((previous) => editExistingAnnotation(previous, line, annotation));
+    const isBreath = symbols.find((symbol) => symbol.id === annotation.symbolId)?.category === 'breath';
+    setSelection((previous) => editExistingAnnotation(previous, line, annotation, isBreath));
   };
   const updateLine = async (lineId: string, annotations: LyricLine['annotations']) => {
     if (annotationSaving.current) throw new Error('保存中です。少し待ってからもう一度お試しください。');
@@ -76,7 +77,7 @@ export default function MapScreen() {
     <ScrollView ref={lyricScroll} testID="map-lyrics-scroll" style={styles.lyricScroll} contentContainerStyle={styles.lyricContent} keyboardShouldPersistTaps="handled" onScroll={autoScroll.onScroll} onLayout={autoScroll.onLayout} onContentSizeChange={autoScroll.onContentSizeChange} onScrollBeginDrag={autoScroll.pause} scrollEventThrottle={16}>
     <View style={styles.header}><View style={styles.heading}><Text style={styles.title}>{song.title}</Text><Text style={styles.artist}>{song.artist || 'アーティスト未設定'}</Text></View><View style={styles.headerActions}><Button label="← 曲一覧へ" variant="ghost" onPress={() => router.dismissTo('/')} accessibilityLabel="曲一覧へ戻る"/><Button label="曲情報を編集" variant="secondary" onPress={() => router.push(`/songs/${song.id}/edit`)} /></View></View>
     {song.memo && <Text style={styles.songMemo}>{song.memo}</Text>}
-    <View style={styles.guide}><Text style={styles.guideTitle}>歌詞に直接、書き込もう</Text><Text style={styles.guideText}>文字をタップすると編集欄が開き、記号やブレスを付けられます。複数文字を色分けするときは「色分け」を選んでから、歌詞の末尾をタップしてください。PCは色分けの範囲をドラッグでも選べます。付けた記号や色分けの名前をタップすると変更できます。</Text></View>
+    <View style={styles.guide}><Text style={styles.guideTitle}>歌詞に直接、書き込もう</Text><Text style={styles.guideText}>文字をタップして、記号を「文字の上」か「文字の間」に置けます。文字の間に置くときは、入れたい場所の左の文字を選んでください。複数文字の色分けは「色分け」を選んでから末尾をタップ（PCはドラッグも可）。付けた記号や色分けの名前をタップすると変更できます。</Text></View>
     <View style={styles.controls}>
       <View style={styles.controlGroup}><Text style={styles.controlLabel}>文字サイズ</Text><Button label="小さく" variant="ghost" onPress={() => { autoScroll.pause(); changeDisplay('fontSize', -2); }} accessibilityLabel="歌詞の文字を小さくする"/><Text testID="lyric-font-size" style={styles.size}>{fontSize}</Text><Button label="大きく" variant="ghost" onPress={() => { autoScroll.pause(); changeDisplay('fontSize', 2); }} accessibilityLabel="歌詞の文字を大きくする"/></View>
       <View style={styles.controlGroup}><Text style={styles.controlLabel}>行間</Text><Button label="狭く" variant="ghost" onPress={() => { autoScroll.pause(); changeDisplay('lineSpacing', -2); }} accessibilityLabel="歌詞の行間を狭くする"/><Text style={styles.size}>{lineSpacing}</Text><Button label="広く" variant="ghost" onPress={() => { autoScroll.pause(); changeDisplay('lineSpacing', 2); }} accessibilityLabel="歌詞の行間を広くする"/></View>
